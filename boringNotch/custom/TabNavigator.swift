@@ -14,8 +14,8 @@ import SwiftUI
 
 enum TabSwitchKind {
     case click
-    case swipeForward   // fingers moved left → next tab comes from the right
-    case swipeBackward  // fingers moved right → previous tab comes from the left
+    case swipeForward   // next tab, slides in from the right
+    case swipeBackward  // previous tab, slides in from the left
 }
 
 @MainActor
@@ -150,7 +150,8 @@ private struct HorizontalSwipeMonitor: NSViewRepresentable {
             accumulated += fingerDX
             if abs(accumulated) >= threshold {
                 fired = true
-                onSwipe(accumulated < 0 ? 1 : -1)
+                // Fingers right → next tab, fingers left → previous (Max's preference).
+                onSwipe(accumulated > 0 ? 1 : -1)
             }
         }
     }
