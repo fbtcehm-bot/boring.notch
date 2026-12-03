@@ -39,7 +39,7 @@ struct DynamicNotchApp: App {
             .keyboardShortcut(KeyEquivalent(","), modifiers: .command)
             CheckForUpdatesView(updater: updaterController.updater)
             Divider()
-            Button("Restart Boring Notch") {
+            Button("Restart Max Pop-app") {
                 ApplicationRelauncher.restart()
             }
             Button("Quit", role: .destructive) {

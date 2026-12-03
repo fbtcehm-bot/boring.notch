@@ -30,7 +30,7 @@ final class CaffeineManager: ObservableObject {
             let result = IOPMAssertionCreateWithName(
                 kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
                 IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                "Boring Notch: keep Mac awake" as CFString,
+                "Max Pop-app: keep Mac awake" as CFString,
                 &id
             )
             guard result == kIOReturnSuccess else {

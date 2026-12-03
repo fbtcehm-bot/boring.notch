@@ -1,4 +1,4 @@
-name: Build my Boring Notch
+name: Build Max Pop-app
 
 # Builds an ad-hoc signed app (no Apple developer account needed)
 # and attaches it to the run as a downloadable zip.
@@ -39,31 +39,33 @@ jobs:
             ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
             build 2>&1 | tee build.log | grep -E "error:|warning: .*custom/|BUILD (SUCCEEDED|FAILED)" || true
           test -d "build/Build/Products/Release/Boring Notch.app"
+          # Public name of the custom build (bundle ID stays the same so settings and keys survive).
+          mv "build/Build/Products/Release/Boring Notch.app" "build/Build/Products/Release/Max Pop-app.app"
 
       - name: Zip app
         run: |
           cd build/Build/Products/Release
-          ditto -c -k --keepParent "Boring Notch.app" "$GITHUB_WORKSPACE/BoringNotch.zip"
+          ditto -c -k --keepParent "Max Pop-app.app" "$GITHUB_WORKSPACE/MaxPopApp.zip"
 
       # Installer for sharing: drag the app onto the Applications shortcut.
       - name: Make DMG
         run: |
           mkdir -p dmg
-          ditto "build/Build/Products/Release/Boring Notch.app" "dmg/Boring Notch.app"
+          ditto "build/Build/Products/Release/Max Pop-app.app" "dmg/Max Pop-app.app"
           ln -s /Applications dmg/Applications
           cp .github/dmg/README.txt "dmg/Как установить.txt"
-          hdiutil create -volname "Boring Notch" -srcfolder dmg -ov -format UDZO "$GITHUB_WORKSPACE/BoringNotch.dmg"
+          hdiutil create -volname "Max Pop-app" -srcfolder dmg -ov -format UDZO "$GITHUB_WORKSPACE/MaxPopApp-Installer.dmg"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: BoringNotch-dmg
-          path: BoringNotch.dmg
+          path: MaxPopApp-Installer.dmg
           retention-days: 14
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: BoringNotch-app
-          path: BoringNotch.zip
+          path: MaxPopApp.zip
           retention-days: 14
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
