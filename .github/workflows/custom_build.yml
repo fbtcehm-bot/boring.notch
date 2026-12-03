@@ -1,0 +1,54 @@
+name: Build my Boring Notch
+
+# Builds an ad-hoc signed app (no Apple developer account needed)
+# and attaches it to the run as a downloadable zip.
+on:
+  push:
+    branches:
+      - 'custom/**'
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild -project boringNotch.xcodeproj -scheme boringNotch \
+            -configuration Release -derivedDataPath build \
+            -skipPackagePluginValidation -skipMacroValidation \
+            CODE_SIGN_IDENTITY="-" DEVELOPMENT_TEAM="" \
+            build 2>&1 | tee build.log | grep -E "error:|warning: .*custom/|BUILD (SUCCEEDED|FAILED)" || true
+          test -d "build/Build/Products/Release/Boring Notch.app"
+
+      - name: Zip app
+        run: |
+          cd build/Build/Products/Release
+          ditto -c -k --keepParent "Boring Notch.app" "$GITHUB_WORKSPACE/BoringNotch.zip"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: BoringNotch-app
+          path: BoringNotch.zip
+          retention-days: 14
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: build-log
+          path: build.log
+          retention-days: 7
