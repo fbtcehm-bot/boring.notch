@@ -48,12 +48,33 @@ class AppleMusicController: MediaControllerProtocol {
             
             for await _ in notifications {
                 await self?.updatePlaybackInfo()
+                self?.scheduleArtworkFollowUps()
             }
         }
     }
     
     deinit {
         notificationTask?.cancel()
+        followUpTask?.cancel()
+    }
+
+    // MARK: - Artwork follow-ups (custom)
+    //
+    // Music.app posts playerInfo when the track changes, but often before the
+    // new artwork is loaded, so the first read still returns the old cover (or
+    // none). Re-read a few times shortly after each change.
+
+    private var followUpTask: Task<Void, Never>?
+
+    private func scheduleArtworkFollowUps() {
+        followUpTask?.cancel()
+        followUpTask = Task { [weak self] in
+            for delay in [400, 1200, 2500, 5000] {
+                try? await Task.sleep(for: .milliseconds(delay))
+                guard !Task.isCancelled else { return }
+                await self?.updatePlaybackInfo()
+            }
+        }
     }
     
     // MARK: - Protocol Implementation
@@ -144,7 +165,20 @@ class AppleMusicController: MediaControllerProtocol {
         updatedState.repeatMode = RepeatMode(rawValue: Int(repeatModeValue)) ?? .off
         let volumePercentage = descriptor.atIndex(9)?.int32Value ?? 50
         updatedState.volume = Double(volumePercentage) / 100.0
-        updatedState.artwork = descriptor.atIndex(10)?.data as Data?
+        // An empty string comes back when the track has no local artwork;
+        // treat it as "no artwork" rather than as new (empty) image data.
+        let artworkDescriptor = descriptor.atIndex(10)
+        let artworkData = artworkDescriptor?.descriptorType == typeUnicodeText || artworkDescriptor?.descriptorType == typeUTF8Text
+            ? nil : artworkDescriptor?.data
+        updatedState.artwork = (artworkData?.count ?? 0) > 64 ? artworkData : nil
+        if updatedState.artwork == nil {
+            updatedState.artwork = ArtworkLookup.shared.cachedArtwork(
+                artist: updatedState.artist, album: updatedState.album
+            )
+            if updatedState.artwork == nil {
+                requestOnlineArtwork(artist: updatedState.artist, album: updatedState.album)
+            }
+        }
         let lovedState = descriptor.atIndex(11)?.booleanValue ?? false
         updatedState.isFavorite = lovedState
         updatedState.lastUpdated = Date()
@@ -152,6 +186,23 @@ class AppleMusicController: MediaControllerProtocol {
     }
     
     // MARK: - Private Methods
+
+    /// Streamed Apple Music tracks often expose no artwork over AppleScript;
+    /// look the album cover up in Apple's public iTunes Search API instead.
+    private func requestOnlineArtwork(artist: String, album: String) {
+        Task { [weak self] in
+            guard let data = await ArtworkLookup.shared.fetchArtwork(artist: artist, album: album) else { return }
+            guard let self else { return }
+            await MainActor.run {
+                guard self.playbackState.artist == artist, self.playbackState.album == album,
+                      self.playbackState.artwork == nil else { return }
+                var updated = self.playbackState
+                updated.artwork = data
+                updated.lastUpdated = Date()
+                self.playbackState = updated
+            }
+        }
+    }
     
     private func executeCommand(_ command: String) async {
         let script = "tell application \"Music\" to \(command)"

@@ -15,8 +15,10 @@ struct TabButton: View {
     
     var body: some View {
         Button(action: onClick) {
+            // Larger icon and hit area than upstream so tabs are easy to hit.
             Image(systemName: icon)
-                .padding(.horizontal, 15)
+                .font(.system(size: 20, weight: .medium))
+                .frame(width: 40, height: 32)
                 .contentShape(Capsule())
         }
         .buttonStyle(PlainButtonStyle())
