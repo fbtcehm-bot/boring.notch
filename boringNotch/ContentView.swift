@@ -19,6 +19,8 @@ struct ContentView: View {
     @ObservedObject var webcamManager = WebcamManager.shared
 
     @ObservedObject var coordinator = BoringViewCoordinator.shared
+
+    @ObservedObject var tabNavigator = TabNavigator.shared
     @ObservedObject var musicManager = MusicManager.shared
     @ObservedObject var batteryModel = BatteryStatusViewModel.shared
     @ObservedObject var brightnessManager = BrightnessManager.shared
@@ -344,16 +346,27 @@ struct ContentView: View {
               .zIndex(2)
             if vm.notchState == .open {
                 VStack {
-                    switch coordinator.currentView {
-                    case .home:
-                        NotchHomeView(albumArtNamespace: albumArtNamespace)
-                    case .shelf:
-                        ShelfView()
-                    case .screenshots:
-                        ScreenshotsView()
-                    case .system:
-                        SystemStatsView()
+                    ZStack {
+                        Group {
+                            switch coordinator.currentView {
+                            case .home:
+                                NotchHomeView(albumArtNamespace: albumArtNamespace)
+                            case .shelf:
+                                ShelfView()
+                            case .screenshots:
+                                ScreenshotsView()
+                            case .system:
+                                SystemStatsView()
+                            case .snippets:
+                                SnippetsView()
+                            }
+                        }
+                        .id(coordinator.currentView)
+                        .transition(tabNavigator.transition)
                     }
+                }
+                .horizontalSwipe { offset in
+                    tabNavigator.step(offset)
                 }
                 .transition(
                     .scale(scale: 0.8, anchor: .top)

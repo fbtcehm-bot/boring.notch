@@ -6,9 +6,18 @@
 //  Uses only public Mach / BSD APIs that work inside the app sandbox.
 //
 
+import AppKit
 import Combine
 import Darwin
 import Foundation
+
+struct AppUsage: Identifiable, Equatable {
+    let name: String
+    let path: String
+    let cpu: Double      // percent of one core
+    let memory: UInt64   // bytes
+    var id: String { path }
+}
 
 @MainActor
 final class SystemStatsManager: ObservableObject {
@@ -25,6 +34,8 @@ final class SystemStatsManager: ObservableObject {
     @Published private(set) var diskTotal: Int64 = 0
     @Published private(set) var downloadRate: Double = 0       // bytes per second
     @Published private(set) var uploadRate: Double = 0
+    @Published private(set) var topApps: [AppUsage] = []
+    @Published private(set) var appIcons: [String: NSImage] = [:]
 
     var memoryUsage: Double { memoryTotal > 0 ? Double(memoryUsed) / Double(memoryTotal) : 0 }
     var diskUsage: Double { diskTotal > 0 ? Double(diskUsed) / Double(diskTotal) : 0 }
@@ -59,6 +70,48 @@ final class SystemStatsManager: ObservableObject {
         sampleMemory()
         sampleDisk()
         sampleNetwork()
+        sampleTopApps()
+    }
+
+    // MARK: - Top apps (via the unsandboxed XPC helper)
+
+    private var topAppsInFlight = false
+
+    private func sampleTopApps() {
+        guard !topAppsInFlight else { return }
+        topAppsInFlight = true
+        Task {
+            let data = await XPCHelperClient.shared.topApps(limit: 5)
+            var apps: [AppUsage] = []
+            if let data,
+               let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
+                apps = list.compactMap { entry in
+                    guard let name = entry["name"] as? String, let path = entry["path"] as? String else { return nil }
+                    let cpu = (entry["cpu"] as? NSNumber)?.doubleValue ?? 0
+                    let memory = (entry["memory"] as? NSNumber)?.uint64Value ?? 0
+                    return AppUsage(name: name, path: path, cpu: cpu, memory: memory)
+                }
+            }
+            await MainActor.run {
+                self.topAppsInFlight = false
+                self.topApps = apps
+                for app in apps where self.appIcons[app.path] == nil {
+                    self.appIcons[app.path] = NSWorkspace.shared.icon(forFile: app.path)
+                }
+            }
+        }
+    }
+
+    /// Kills every process of the app. Returns false if the helper refused or failed.
+    func forceQuit(_ app: AppUsage) async -> Bool {
+        let ok = await XPCHelperClient.shared.forceQuitApp(bundlePath: app.path)
+        topApps.removeAll { $0.path == app.path && ok }
+        return ok
+    }
+
+    func openActivityMonitor() {
+        let url = URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app")
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
     }
 
     // MARK: - CPU

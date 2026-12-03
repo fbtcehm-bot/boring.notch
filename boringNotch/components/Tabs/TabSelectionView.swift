@@ -19,21 +19,21 @@ let tabs = [
     TabModel(label: "Home", icon: "house.fill", view: .home),
     TabModel(label: "Shelf", icon: "tray.fill", view: .shelf),
     TabModel(label: "Screenshots", icon: "camera.viewfinder", view: .screenshots),
-    TabModel(label: "System", icon: "cpu", view: .system)
+    TabModel(label: "System", icon: "cpu", view: .system),
+    TabModel(label: "Snippets", icon: "text.quote", view: .snippets)
 ]
 
 struct TabSelectionView: View {
     @ObservedObject var coordinator = BoringViewCoordinator.shared
+    @ObservedObject var navigator = TabNavigator.shared
     @Namespace var animation
     var body: some View {
         HStack(spacing: 0) {
             ForEach(tabs.filter { $0.view != .shelf || Defaults[.boringShelf] }) { tab in
                     TabButton(label: tab.label, icon: tab.icon, selected: coordinator.currentView == tab.view) {
-                        withAnimation(.smooth) {
-                            coordinator.currentView = tab.view
-                        }
+                        navigator.select(tab.view, kind: .click)
                     }
-                    .frame(height: 26)
+                    .frame(height: 32)
                     .foregroundStyle(tab.view == coordinator.currentView ? .white : .gray)
                     .background {
                         if tab.view == coordinator.currentView {

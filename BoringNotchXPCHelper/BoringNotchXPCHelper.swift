@@ -188,4 +188,14 @@ class BoringNotchXPCHelper: NSObject, BoringNotchXPCHelperProtocol {
             return nil
         }()
     }
+
+    // MARK: - Top apps / force quit
+
+    @objc func topApps(_ limit: Int, with reply: @escaping (Data?) -> Void) {
+        reply(AppUsageSampler.shared.topApps(limit: limit))
+    }
+
+    @objc func forceQuitApp(_ bundlePath: String, with reply: @escaping (Bool) -> Void) {
+        reply(AppUsageSampler.shared.forceQuit(bundlePath: bundlePath))
+    }
 }

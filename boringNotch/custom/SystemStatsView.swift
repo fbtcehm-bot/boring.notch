@@ -2,7 +2,8 @@
 //  SystemStatsView.swift
 //  boringNotch
 //
-//  Notch tab with live CPU, memory, disk and network usage.
+//  Notch tab: live CPU / memory / disk / network on the left (click opens
+//  Activity Monitor), the 5 busiest apps with force quit on the right.
 //
 
 import SwiftUI
@@ -12,23 +13,30 @@ struct SystemStatsView: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            StatCard(title: "CPU", value: stats.cpuUsage, detail: percent(stats.cpuUsage)) {
-                Sparkline(values: stats.cpuHistory)
+            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                GridRow {
+                    RingTile(title: "CPU", value: stats.cpuUsage, detail: nil, history: stats.cpuHistory)
+                    RingTile(title: "Memory", value: stats.memoryUsage,
+                             detail: "\(bytes(stats.memoryUsed)) of \(bytes(stats.memoryTotal))", history: nil)
+                }
+                GridRow {
+                    RingTile(title: "Disk", value: stats.diskUsage,
+                             detail: "\(bytes(UInt64(max(0, stats.diskTotal - stats.diskUsed)))) free", history: nil)
+                    NetworkTile(download: stats.downloadRate, upload: stats.uploadRate)
+                }
             }
-            StatCard(title: "Memory", value: stats.memoryUsage,
-                     detail: "\(bytes(stats.memoryUsed)) of \(bytes(stats.memoryTotal))") { EmptyView() }
-            StatCard(title: "Disk", value: stats.diskUsage,
-                     detail: "\(bytes(UInt64(max(0, stats.diskTotal - stats.diskUsed)))) free") { EmptyView() }
-            NetworkCard(download: stats.downloadRate, upload: stats.uploadRate)
+            .frame(width: 300)
+            .contentShape(Rectangle())
+            .onTapGesture { stats.openActivityMonitor() }
+            .help("Open Activity Monitor")
+
+            TopAppsList(stats: stats)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.horizontal, 4)
         .onAppear { stats.start() }
         .onDisappear { stats.stop() }
-    }
-
-    private func percent(_ value: Double) -> String {
-        "\(Int((value * 100).rounded()))%"
     }
 
     private func bytes(_ value: UInt64) -> String {
@@ -45,80 +53,177 @@ private func usageColor(_ value: Double) -> Color {
     }
 }
 
-private struct StatCard<Extra: View>: View {
-    let title: String
-    let value: Double
-    let detail: String
-    @ViewBuilder let extra: () -> Extra
-
+private struct TileBackground: View {
     var body: some View {
-        VStack(spacing: 6) {
-            ZStack {
-                Circle()
-                    .stroke(Color.white.opacity(0.1), lineWidth: 6)
-                Circle()
-                    .trim(from: 0, to: max(0.001, min(value, 1)))
-                    .stroke(usageColor(value), style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(.smooth(duration: 0.6), value: value)
-                Text("\(Int((value * 100).rounded()))%")
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(.white)
-            }
-            .frame(width: 54, height: 54)
-
-            Text(title)
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
-            Text(detail)
-                .font(.system(size: 10, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(.gray)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(
-            ZStack(alignment: .bottom) {
-                RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.05))
-                extra()
-                    .frame(height: 28)
-                    .padding(.horizontal, 6)
-                    .padding(.bottom, 4)
-                    .opacity(0.35)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-        )
+        RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.05))
     }
 }
 
-private struct NetworkCard: View {
+private struct RingTile: View {
+    let title: String
+    let value: Double
+    let detail: String?
+    let history: [Double]?
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ZStack {
+                Circle().stroke(Color.white.opacity(0.1), lineWidth: 4)
+                Circle()
+                    .trim(from: 0, to: max(0.001, min(value, 1)))
+                    .stroke(usageColor(value), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(.smooth(duration: 0.6), value: value)
+                Text("\(Int((value * 100).rounded()))")
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+            }
+            .frame(width: 34, height: 34)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                if let history {
+                    Sparkline(values: history)
+                        .frame(height: 14)
+                } else if let detail {
+                    Text(detail)
+                        .font(.system(size: 9, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(.gray)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(TileBackground())
+    }
+}
+
+private struct NetworkTile: View {
     let download: Double
     let upload: Double
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Network")
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
+        VStack(alignment: .leading, spacing: 4) {
             row(icon: "arrow.down", color: .blue, rate: download)
             row(icon: "arrow.up", color: .orange, rate: upload)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.05)))
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(TileBackground())
     }
 
     private func row(icon: String, color: Color, rate: Double) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             Image(systemName: icon)
-                .font(.system(size: 11, weight: .bold))
+                .font(.system(size: 10, weight: .bold))
                 .foregroundStyle(color)
             Text(ByteCountFormatter.string(fromByteCount: Int64(rate), countStyle: .file) + "/s")
-                .font(.system(size: 12, weight: .medium, design: .rounded))
+                .font(.system(size: 11, weight: .medium, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(.white)
                 .lineLimit(1)
+        }
+    }
+}
+
+private struct TopAppsList: View {
+    @ObservedObject var stats: SystemStatsManager
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if stats.topApps.isEmpty {
+                Text("Measuring apps…")
+                    .font(.system(size: 11, design: .rounded))
+                    .foregroundStyle(.gray)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ForEach(stats.topApps) { app in
+                    AppRow(app: app, icon: stats.appIcons[app.path], stats: stats)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(6)
+        .background(TileBackground())
+    }
+}
+
+private struct AppRow: View {
+    let app: AppUsage
+    let icon: NSImage?
+    let stats: SystemStatsManager
+
+    @State private var confirming = false
+    @State private var isHovering = false
+    @State private var resetTask: Task<Void, Never>?
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let icon {
+                Image(nsImage: icon)
+                    .resizable()
+                    .frame(width: 16, height: 16)
+            }
+            Text(app.name)
+                .font(.system(size: 11, weight: .medium, design: .rounded))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Spacer(minLength: 4)
+            Text(String(format: "%.0f%%", app.cpu))
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(usageColor(min(app.cpu / 100, 1)))
+                .frame(minWidth: 34, alignment: .trailing)
+
+            Button(action: tapQuit) {
+                if confirming {
+                    Text("Force Quit")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Color.red))
+                } else {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(isHovering ? Color.red : Color.gray.opacity(0.6))
+                }
+            }
+            .buttonStyle(PlainButtonStyle())
+            .help(confirming ? "Click again to force quit \(app.name)" : "Force quit \(app.name)")
+        }
+        .frame(height: 20)
+        .padding(.horizontal, 4)
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .fill(Color.white.opacity(isHovering ? 0.06 : 0))
+        )
+        .onHover { isHovering = $0 }
+        .animation(.smooth(duration: 0.2), value: confirming)
+    }
+
+    /// First click arms the button, second click (within 3 s) force quits.
+    private func tapQuit() {
+        if confirming {
+            resetTask?.cancel()
+            confirming = false
+            Task { _ = await stats.forceQuit(app) }
+        } else {
+            confirming = true
+            resetTask?.cancel()
+            resetTask = Task {
+                try? await Task.sleep(for: .seconds(3))
+                guard !Task.isCancelled else { return }
+                await MainActor.run { confirming = false }
+            }
         }
     }
 }
@@ -138,7 +243,7 @@ private struct Sparkline: View {
                         x: offset + CGFloat(index) * step,
                         y: geo.size.height * (1 - CGFloat(min(max(value, 0), 1)))
                     )
-                    index == 0 ? path.move(to: point) : path.addLine(to: point)
+                    if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
                 }
             }
             .stroke(Color.green, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))

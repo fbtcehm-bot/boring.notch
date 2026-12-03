@@ -241,6 +241,39 @@ final class XPCHelperClient: NSObject {
             return false
         }
     }
+
+    // MARK: - Top apps / force quit
+
+    /// JSON from the helper: [{name, path, cpu, memory}]
+    nonisolated func topApps(limit: Int) async -> Data? {
+        do {
+            let service = await MainActor.run {
+                ensureRemoteService()
+            }
+            return try await service.withContinuation { service, continuation in
+                service.topApps(limit) { data in
+                    continuation.resume(returning: data)
+                }
+            }
+        } catch {
+            return nil
+        }
+    }
+
+    nonisolated func forceQuitApp(bundlePath: String) async -> Bool {
+        do {
+            let service = await MainActor.run {
+                ensureRemoteService()
+            }
+            return try await service.withContinuation { service, continuation in
+                service.forceQuitApp(bundlePath) { success in
+                    continuation.resume(returning: success)
+                }
+            }
+        } catch {
+            return false
+        }
+    }
 }
 
 extension Notification.Name {
