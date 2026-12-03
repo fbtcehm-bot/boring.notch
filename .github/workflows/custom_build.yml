@@ -2,6 +2,8 @@ name: Build my Boring Notch
 
 # Builds an ad-hoc signed app (no Apple developer account needed)
 # and attaches it to the run as a downloadable zip.
+# Hardened runtime is off: with ad-hoc signing it makes macOS refuse the
+# embedded MediaRemoteAdapter.framework ("different Team IDs") at launch.
 on:
   push:
     branches:
@@ -33,6 +35,8 @@ jobs:
             -configuration Release -derivedDataPath build \
             -skipPackagePluginValidation -skipMacroValidation \
             CODE_SIGN_IDENTITY="-" DEVELOPMENT_TEAM="" \
+            ENABLE_HARDENED_RUNTIME=NO \
+            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
             build 2>&1 | tee build.log | grep -E "error:|warning: .*custom/|BUILD (SUCCEEDED|FAILED)" || true
           test -d "build/Build/Products/Release/Boring Notch.app"
 
