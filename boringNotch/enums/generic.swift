@@ -30,6 +30,7 @@ public enum NotchViews {
     case screenshots
     case system
     case snippets
+    case totp
 }
 
 enum SettingsEnum {

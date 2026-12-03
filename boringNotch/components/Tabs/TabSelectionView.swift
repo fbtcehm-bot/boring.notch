@@ -20,7 +20,8 @@ let tabs = [
     TabModel(label: "Shelf", icon: "tray.fill", view: .shelf),
     TabModel(label: "Screenshots", icon: "camera.viewfinder", view: .screenshots),
     TabModel(label: "System", icon: "cpu", view: .system),
-    TabModel(label: "Snippets", icon: "text.quote", view: .snippets)
+    TabModel(label: "Snippets", icon: "text.quote", view: .snippets),
+    TabModel(label: "2FA", icon: "lock.shield", view: .totp)
 ]
 
 struct TabSelectionView: View {

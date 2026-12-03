@@ -359,6 +359,8 @@ struct ContentView: View {
                                 SystemStatsView()
                             case .snippets:
                                 SnippetsView()
+                            case .totp:
+                                TOTPView()
                             }
                         }
                         .id(coordinator.currentView)

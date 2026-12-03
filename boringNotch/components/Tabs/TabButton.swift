@@ -18,7 +18,7 @@ struct TabButton: View {
             // Larger icon and hit area than upstream so tabs are easy to hit.
             Image(systemName: icon)
                 .font(.system(size: 20, weight: .medium))
-                .frame(width: 46, height: 32)
+                .frame(width: 40, height: 32)
                 .contentShape(Capsule())
         }
         .buttonStyle(PlainButtonStyle())
