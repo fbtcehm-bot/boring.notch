@@ -161,6 +161,15 @@ private struct AppRow: View {
     let stats: SystemStatsManager
 
     @State private var confirming = false
+
+    private var memoryColor: Color {
+        let share = Double(app.memory) / Double(max(stats.memoryTotal, 1))
+        switch share {
+        case ..<0.08: return .green
+        case ..<0.2: return .yellow
+        default: return .red
+        }
+    }
     @State private var isHovering = false
     @State private var resetTask: Task<Void, Never>?
 
@@ -177,11 +186,12 @@ private struct AppRow: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 4)
-            Text(String(format: "%.0f%%", app.cpu))
+            // RAM used by the app (all its processes), coloured by share of total RAM.
+            Text(ByteCountFormatter.string(fromByteCount: Int64(app.memory), countStyle: .memory))
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(usageColor(min(app.cpu / 100, 1)))
-                .frame(minWidth: 34, alignment: .trailing)
+                .foregroundStyle(memoryColor)
+                .frame(minWidth: 52, alignment: .trailing)
 
             Button(action: tapQuit) {
                 if confirming {

@@ -60,7 +60,8 @@ final class AppUsageSampler {
             lastSample = now
 
             let sorted = groups
-                .sorted { $0.value.cpu != $1.value.cpu ? $0.value.cpu > $1.value.cpu : $0.value.memory > $1.value.memory }
+                // Sorted by memory (RAM footprint), Max's preference; CPU breaks ties.
+                .sorted { $0.value.memory != $1.value.memory ? $0.value.memory > $1.value.memory : $0.value.cpu > $1.value.cpu }
                 .prefix(limit)
                 .map { item -> [String: Any] in
                     let name = (item.key as NSString).lastPathComponent.replacingOccurrences(of: ".app", with: "")
