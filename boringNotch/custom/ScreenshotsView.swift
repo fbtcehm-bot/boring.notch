@@ -36,6 +36,7 @@ struct ScreenshotsView: View {
                 RoundedRectangle(cornerRadius: 10)
                     .fill(Color.white.opacity(0.04))
                     .aspectRatio(16.0 / 10.0, contentMode: .fit)
+                    .frame(maxWidth: .infinity)
             }
         }
     }
@@ -75,24 +76,29 @@ private struct ScreenshotThumbnail: View {
 
     var body: some View {
         let manager = ScreenshotsManager.shared
-        ZStack(alignment: .bottomLeading) {
-            RoundedRectangle(cornerRadius: 10)
-                .fill(Color.white.opacity(0.06))
-            if let image {
-                Image(nsImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
+        // The rectangle sets the size; the image only fills it, so a large
+        // screenshot can never push the row wider than the panel.
+        RoundedRectangle(cornerRadius: 10)
+            .fill(Color.white.opacity(0.06))
+            .aspectRatio(16.0 / 10.0, contentMode: .fit)
+            .frame(maxWidth: .infinity)
+            .overlay {
+                if let image {
+                    Image(nsImage: image)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                }
             }
-            Text(item.date, style: .relative)
-                .font(.system(size: 10, weight: .medium, design: .rounded))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(Capsule().fill(.black.opacity(0.6)))
-                .padding(5)
-                .opacity(isHovering ? 1 : 0)
-        }
-        .aspectRatio(16.0 / 10.0, contentMode: .fit)
+            .overlay(alignment: .bottomLeading) {
+                Text(item.date, style: .relative)
+                    .font(.system(size: 10, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(.black.opacity(0.6)))
+                    .padding(5)
+                    .opacity(isHovering ? 1 : 0)
+            }
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .overlay(
             RoundedRectangle(cornerRadius: 10)
