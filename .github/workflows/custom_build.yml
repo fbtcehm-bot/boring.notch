@@ -41,6 +41,12 @@ jobs:
           test -d "build/Build/Products/Release/Boring Notch.app"
           # Public name of the custom build (bundle ID stays the same so settings and keys survive).
           mv "build/Build/Products/Release/Boring Notch.app" "build/Build/Products/Release/Max Pop-app.app"
+          # Xcode writes CFBundleName from PRODUCT_NAME; set the public name and re-sign the outer bundle.
+          APP="build/Build/Products/Release/Max Pop-app.app"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleName Max Pop-app' "$APP/Contents/Info.plist"
+          codesign --force --sign - --preserve-metadata=entitlements,requirements,flags "$APP"
+          codesign --verify --verbose "$APP"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$APP/Contents/Info.plist"
 
       - name: Zip app
         run: |
