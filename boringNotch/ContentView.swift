@@ -351,6 +351,8 @@ struct ContentView: View {
                         ShelfView()
                     case .screenshots:
                         ScreenshotsView()
+                    case .system:
+                        SystemStatsView()
                     }
                 }
                 .transition(
