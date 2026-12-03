@@ -14,8 +14,8 @@ import SwiftUI
 
 enum TabSwitchKind {
     case click
-    case swipeForward   // next tab, slides in from the right
-    case swipeBackward  // previous tab, slides in from the left
+    case swipeForward   // fingers right → next tab, slides in from the left
+    case swipeBackward  // fingers left → previous tab, slides in from the right
 }
 
 @MainActor
@@ -59,15 +59,17 @@ final class TabNavigator: ObservableObject {
                 insertion: .scale(scale: 0.8, anchor: .top).combined(with: .opacity),
                 removal: .opacity
             )
+        // Content follows the fingers: a swipe to the right pushes the old tab
+        // out to the right and brings the new one in from the left.
         case .swipeForward:
-            return .asymmetric(
-                insertion: .move(edge: .trailing).combined(with: .opacity),
-                removal: .move(edge: .leading).combined(with: .opacity)
-            )
-        case .swipeBackward:
             return .asymmetric(
                 insertion: .move(edge: .leading).combined(with: .opacity),
                 removal: .move(edge: .trailing).combined(with: .opacity)
+            )
+        case .swipeBackward:
+            return .asymmetric(
+                insertion: .move(edge: .trailing).combined(with: .opacity),
+                removal: .move(edge: .leading).combined(with: .opacity)
             )
         }
     }
