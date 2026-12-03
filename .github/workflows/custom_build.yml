@@ -45,6 +45,21 @@ jobs:
           cd build/Build/Products/Release
           ditto -c -k --keepParent "Boring Notch.app" "$GITHUB_WORKSPACE/BoringNotch.zip"
 
+      # Installer for sharing: drag the app onto the Applications shortcut.
+      - name: Make DMG
+        run: |
+          mkdir -p dmg
+          ditto "build/Build/Products/Release/Boring Notch.app" "dmg/Boring Notch.app"
+          ln -s /Applications dmg/Applications
+          cp .github/dmg/README.txt "dmg/Как установить.txt"
+          hdiutil create -volname "Boring Notch" -srcfolder dmg -ov -format UDZO "$GITHUB_WORKSPACE/BoringNotch.dmg"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: BoringNotch-dmg
+          path: BoringNotch.dmg
+          retention-days: 14
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: BoringNotch-app
